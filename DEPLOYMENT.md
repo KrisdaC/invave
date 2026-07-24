@@ -80,15 +80,19 @@ npm run db:seed
 > echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 > ```
 
-`db:seed` creates the singleton homepage/about/service-item content rows the
-app expects to exist. The 114 portfolio posts and their thumbnails are already
-committed to the repo (`public/uploads/posts/`), so you don't need to
-re-download anything — but if you ever need to (re)populate the `Post` table
-from scratch, the import script is idempotent and safe to re-run:
+`db:seed` only creates the singleton homepage/about/service-item content
+rows — it does **not** populate the portfolio posts. Run this too (always,
+on a fresh database):
 
 ```bash
 npx tsx --env-file=.env prisma/import-posts.ts
 ```
+
+Thumbnails are already committed to the repo (`public/uploads/posts/`), so
+the script reuses the local file instead of re-downloading when one already
+exists for a given post ID — it doesn't depend on the old WordPress image
+URLs in the CSV still being reachable (they aren't, once DNS points at this
+server instead of the old one). Safe and idempotent to re-run any time.
 
 ## 6. Build and start with PM2
 

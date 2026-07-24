@@ -1,7 +1,7 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { parse } from "csv-parse/sync";
 import { readFileSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { mkdir, readdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { PrismaClient } from "../src/generated/prisma/client";
 import { parseVideoUrl } from "../src/lib/video";
@@ -58,6 +58,7 @@ async function main() {
 
   const uploadDir = path.join(process.cwd(), "public", "uploads", "posts");
   await mkdir(uploadDir, { recursive: true });
+  const existingFiles = await readdir(uploadDir);
 
   const skipped: string[] = [];
   const validRows = rows.filter((row) => {
@@ -77,6 +78,7 @@ async function main() {
 
   let imported = 0;
   let failed = 0;
+  let reused = 0;
 
   await mapWithConcurrency(validRows, 8, async (row) => {
     const parsed = parseVideoUrl(row.video_url);
@@ -89,15 +91,21 @@ async function main() {
     }
 
     let thumbnailPath: string;
-    try {
-      const filename = await downloadImage(row.featured_image, uploadDir, row.id);
-      thumbnailPath = `/uploads/posts/${filename}`;
-    } catch (error) {
-      console.warn(
-        `[skip] Failed to download thumbnail for ${row.id} — ${row.title}: ${error}`
-      );
-      failed++;
-      return;
+    const existingFilename = existingFiles.find((f) => f.startsWith(`${row.id}.`));
+    if (existingFilename) {
+      thumbnailPath = `/uploads/posts/${existingFilename}`;
+      reused++;
+    } else {
+      try {
+        const filename = await downloadImage(row.featured_image, uploadDir, row.id);
+        thumbnailPath = `/uploads/posts/${filename}`;
+      } catch (error) {
+        console.warn(
+          `[skip] Failed to download thumbnail for ${row.id} — ${row.title}: ${error}`
+        );
+        failed++;
+        return;
+      }
     }
 
     const publishDate = new Date(row.date);
@@ -129,7 +137,9 @@ async function main() {
     console.log(`[${imported}/${validRows.length}] ${row.title}`);
   });
 
-  console.log(`\nDone. Imported ${imported}, failed ${failed}, skipped ${skipped.length}.`);
+  console.log(
+    `\nDone. Imported ${imported} (${reused} reused existing local thumbnails), failed ${failed}, skipped ${skipped.length}.`
+  );
 }
 
 main()
