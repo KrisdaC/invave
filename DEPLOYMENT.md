@@ -114,6 +114,14 @@ Useful PM2 commands: `pm2 logs invave-platform`, `pm2 restart invave-platform`,
 sudo cp deploy/nginx.conf.template /etc/nginx/sites-available/invave
 sudo ln -s /etc/nginx/sites-available/invave /etc/nginx/sites-enabled/
 sudo rm -f /etc/nginx/sites-enabled/default
+```
+
+Before testing, edit `/etc/nginx/sites-available/invave` and replace
+`/path/to/invave` in the `location /uploads/` block with the actual absolute
+path where you cloned the repo (e.g. `/root/invave`) — check with `pwd` from
+inside the project directory. Then:
+
+```bash
 sudo nginx -t && sudo systemctl reload nginx
 ```
 

@@ -3,6 +3,9 @@
 #   sudo rm -f /etc/nginx/sites-enabled/default
 #   sudo nginx -t && sudo systemctl reload nginx
 #
+# IMPORTANT: replace /path/to/invave below with the actual absolute path
+# where you cloned the repo (e.g. /root/invave or /home/deploy/invave).
+#
 # Once a domain points at this server, replace `server_name _;` with your
 # domain and run: sudo certbot --nginx -d yourdomain.com
 
@@ -12,6 +15,16 @@ server {
     server_name _;
 
     client_max_body_size 15M;  # allow the admin image-upload endpoint through
+
+    # Admin-uploaded images (posts, homepage, about) are written to disk
+    # after the app has already started. Next.js's production server does
+    # not reliably notice new public/ files without a restart, so serve
+    # this directory straight from the filesystem instead of proxying it
+    # to Node — this always reflects what's actually on disk.
+    location /uploads/ {
+        alias /path/to/invave/public/uploads/;
+        add_header Cache-Control "public, max-age=3600";
+    }
 
     location / {
         proxy_pass http://127.0.0.1:3000;
